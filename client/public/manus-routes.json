@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"Ringkasan"},{"path":"/kas","title":"Buku Kas"},{"path":"/anggota","title":"Data Anggota"},{"path":"/presensi","title":"Presensi Latihan"},{"path":"/nilai","title":"Evaluasi Anggota"},{"path":"/latihan","title":"Program Latihan"},{"path":"/laporan","title":"Laporan"},{"path":"/pengaturan","title":"Pengaturan & Akses"}]}
