@@ -10,7 +10,7 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --project demo-fourteen-badminton-club --only firestore,database \"pnpm vitest run tests/firebase-rules.emulator.test.ts\"",
+    "test:rules": "pnpm dlx firebase-tools@15.16.0 emulators:exec --project demo-fourteen-badminton-club --only firestore,database \"pnpm vitest run tests/firebase-rules.emulator.test.ts\"",
     "firebase:claim": "node scripts/set-firebase-admin-claim.mjs",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:migrate": "drizzle-kit migrate",

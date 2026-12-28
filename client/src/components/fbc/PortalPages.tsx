@@ -543,8 +543,18 @@ function Dashboard({
               />
             </div>
           ) : (
-            <div className="mt-4 h-[260px] w-full" role="img" aria-label="Grafik pemasukan dan pengeluaran enam bulan">
-              <Suspense fallback={<div className="grid h-full place-items-center text-xs text-muted-foreground">Memuat grafik…</div>}>
+            <div
+              className="mt-4 h-[260px] w-full"
+              role="img"
+              aria-label="Grafik pemasukan dan pengeluaran enam bulan"
+            >
+              <Suspense
+                fallback={
+                  <div className="grid h-full place-items-center text-xs text-muted-foreground">
+                    Memuat grafik…
+                  </div>
+                }
+              >
                 <CashTrendChart data={chart} />
               </Suspense>
               <div className="mt-1 flex justify-center gap-5 text-[11px] text-muted-foreground">
@@ -897,7 +907,11 @@ function CashPage({ records, loading, role, refresh }: PageProps) {
                         <RowActions
                           onEdit={() => setModal(r)}
                           onDelete={() =>
-                            void deleteViaFirestore(r, remove.mutateAsync, refresh)
+                            void deleteViaFirestore(
+                              r,
+                              remove.mutateAsync,
+                              refresh
+                            )
                           }
                         />
                       )}
@@ -1287,7 +1301,11 @@ function MembersPage({ records, loading, role, refresh }: PageProps) {
                         <RowActions
                           onEdit={() => setModal(r)}
                           onDelete={() =>
-                            void deleteViaFirestore(r, remove.mutateAsync, refresh)
+                            void deleteViaFirestore(
+                              r,
+                              remove.mutateAsync,
+                              refresh
+                            )
                           }
                         />
                       )}
@@ -1545,7 +1563,11 @@ function AttendancePage({ records, loading, role, refresh }: PageProps) {
                         <RowActions
                           onEdit={() => setModal(r)}
                           onDelete={() =>
-                            void deleteViaFirestore(r, remove.mutateAsync, refresh)
+                            void deleteViaFirestore(
+                              r,
+                              remove.mutateAsync,
+                              refresh
+                            )
                           }
                         />
                       )}
@@ -2230,7 +2252,11 @@ function PlansPage({ records, loading, role, refresh }: PageProps) {
                           <button
                             type="button"
                             onClick={() =>
-                              void deleteViaFirestore(r, remove.mutateAsync, refresh)
+                              void deleteViaFirestore(
+                                r,
+                                remove.mutateAsync,
+                                refresh
+                              )
                             }
                             aria-label="Hapus jadwal"
                             className="rounded-lg p-2 text-red-600 hover:bg-red-500/10"
@@ -2605,15 +2631,23 @@ function SettingsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const accountLabel = auth.isAdmin
     ? "Admin klub"
-    : auth.user
-      ? "Akun tanpa akses data"
-      : "Belum masuk";
+    : auth.isPembina
+      ? "Pembina klub"
+      : auth.user
+        ? "Akun lihat-saja"
+        : "Pengunjung publik";
 
   const refreshAccess = async () => {
     setRefreshing(true);
     try {
-      const isAdmin = await auth.refreshClaims();
-      toast.success(isAdmin ? "Klaim admin terdeteksi." : "Akun belum memiliki klaim admin.");
+      const role = await auth.refreshClaims();
+      toast.success(
+        role === "pengurus"
+          ? "Klaim admin terdeteksi."
+          : role === "pembina"
+            ? "Klaim pembina terdeteksi."
+            : "Tidak ada klaim pengelola; akses baca publik tetap tersedia."
+      );
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
     } finally {
@@ -2635,7 +2669,7 @@ function SettingsPage() {
       <PageIntro
         tag="Akses & preferensi"
         title="Pengaturan portal."
-        copy="Identitas Firebase dan status akses ke data operasional privat klub."
+        copy="Identitas Firebase dan status akses publik, admin, atau pembina."
       />
       <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
         <section className="surface p-5 sm:p-6">
@@ -2650,7 +2684,8 @@ function SettingsPage() {
                 {auth.user?.displayName || auth.user?.email || "Belum masuk"}
               </div>
               <div className="truncate text-xs text-muted-foreground">
-                {auth.user?.email || "Masuk memakai email dan kata sandi Firebase"}
+                {auth.user?.email ||
+                  "Masuk memakai email dan kata sandi Firebase"}
               </div>
             </div>
           </div>
@@ -2686,7 +2721,8 @@ function SettingsPage() {
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Gunakan tombol Masuk di bagian atas portal. Pendaftaran akun tidak dibuka untuk umum.
+                Gunakan tombol Masuk di bagian atas portal. Pendaftaran akun
+                tidak dibuka untuk umum.
               </p>
             )}
           </div>
@@ -2696,17 +2732,30 @@ function SettingsPage() {
           <h3 className="mt-1 text-lg font-bold">Akses data klub</h3>
           <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
             <p>
-              Data transaksi, profil anggota, presensi, dan evaluasi berada di koleksi Firestore privat. Hanya akun dengan custom claim Firebase <code>admin: true</code> yang dapat membaca atau mengubahnya.
+              Semua pengunjung dapat membaca data portal tanpa login. Akun
+              dengan custom claim <code>admin: true</code> dapat mengelola semua
+              rekaman; <code>pembina: true</code> dapat membuat dan mengubah
+              penilaian saja. Penghapusan tetap khusus admin.
             </p>
             <p>
-              Hak akses ditegakkan oleh <code>firestore.rules</code>; status tombol di browser bukan pengaman. Akun email/password dibuat oleh pemilik melalui Firebase Console, lalu klaim admin diberikan lewat Admin SDK pada lingkungan tepercaya.
+              Hak akses ditegakkan oleh <code>firestore.rules</code>; status
+              tombol di browser bukan pengaman. Read publik berlaku untuk
+              dokumen Firestore, sedangkan write selain assessment oleh pembina
+              hanya diberikan kepada admin. Akun email/password dibuat melalui
+              Firebase Console, lalu klaim role ditetapkan lewat Admin SDK pada
+              lingkungan tepercaya.
             </p>
             <p>
-              Realtime Database tidak dipakai aplikasi. Rules-nya tetap membatasi akses ke admin. Data MySQL lama tidak dihapus dan belum otomatis disalin ke Firestore.
+              Realtime Database tidak dipakai aplikasi dan Rules-nya tetap
+              admin-only. Migrasi yang disiapkan hanya untuk koleksi Firestore
+              lama, bersifat non-destruktif, dan tidak menghapus dokumen sumber.
+              Jangan menyimpan rahasia di koleksi publik.
             </p>
           </div>
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            Panduan langkah demi langkah tersedia di <code>FIREBASE_SETUP.md</code>. Jangan menaruh service-account key di browser, repository, atau chat.
+            Panduan langkah demi langkah tersedia di{" "}
+            <code>FIREBASE_SETUP.md</code>. Jangan menaruh service-account key
+            di browser, repository, atau chat.
           </div>
         </section>
       </div>

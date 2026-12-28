@@ -5,15 +5,26 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.admin == true;
     }
 
-    // Koleksi ini memuat transaksi, identitas anggota, presensi, dan evaluasi.
-    // Karena itu seluruh akses—termasuk read/query—dibatasi khusus admin.
-    match /fbcRecords/{recordId} {
-      allow read, write: if isFbcAdmin();
+    function isFbcCoach() {
+      return request.auth != null && request.auth.token.pembina == true;
     }
 
-    // Semua koleksi lain tertutup kecuali aturan eksplisit ditambahkan setelah review.
+    // Semua pengunjung boleh membaca; mutasi portal mengikuti klaim role.
+    match /fbcRecords/{recordId} {
+      allow read: if true;
+      allow create: if isFbcAdmin() ||
+        (isFbcCoach() && request.resource.data.kind == "assessment");
+      allow update: if isFbcAdmin() ||
+        (isFbcCoach() &&
+          resource.data.kind == "assessment" &&
+          request.resource.data.kind == "assessment");
+      allow delete: if isFbcAdmin();
+    }
+
+    // Read publik sesuai kebijakan portal; semua write lain ditolak.
     match /{document=**} {
-      allow read, write: if false;
+      allow read: if true;
+      allow write: if false;
     }
   }
 }

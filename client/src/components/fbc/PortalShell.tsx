@@ -94,8 +94,12 @@ export default function PortalShell() {
   const [loginBusy, setLoginBusy] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const auth = useFirebaseAuth();
-  const { records, loading, error, refresh } = useFbcRecords(auth.isAdmin);
-  const role: AppRole = auth.isAdmin ? "pengurus" : "public";
+  const { records, loading, error, refresh } = useFbcRecords();
+  const role: AppRole = auth.isAdmin
+    ? "pengurus"
+    : auth.isPembina
+      ? "pembina"
+      : "public";
   const current = titles[location] ?? titles["/"];
   const logout = async () => {
     try {
@@ -173,11 +177,10 @@ export default function PortalShell() {
         <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <ShieldCheck size={15} className="text-[#ffc928]" /> Data klub
-            terlindungi
+            terbuka
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-white/50">
-            Akses fitur mengikuti peran akun. Perubahan tersimpan melalui
-            layanan klub.
+            Data dapat dilihat publik; perubahan dibatasi sesuai peran akun.
           </p>
           <button
             type="button"
@@ -198,7 +201,13 @@ export default function PortalShell() {
               {auth.user?.displayName || auth.user?.email || "Pengunjung"}
             </div>
             <div className="mt-0.5 text-[10px] text-white/45">
-              {auth.isAdmin ? "Admin klub" : auth.user ? "Akun tanpa akses data" : "Belum masuk"}
+              {auth.isAdmin
+                ? "Admin klub"
+                : auth.isPembina
+                  ? "Pembina"
+                  : auth.user
+                    ? "Akun lihat-saja"
+                    : "Pengunjung"}
             </div>
           </div>
         </div>
@@ -302,17 +311,15 @@ export default function PortalShell() {
             </p>
             <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
               <span
-                className={`h-2 w-2 rounded-full ${error ? "bg-red-500" : auth.loading || loading ? "animate-pulse bg-amber-400" : auth.isAdmin ? "bg-[#258fc4]" : "bg-amber-400"}`}
+                className={`h-2 w-2 rounded-full ${error ? "bg-red-500" : auth.loading || loading ? "animate-pulse bg-amber-400" : "bg-[#258fc4]"}`}
               />
               {auth.loading
                 ? "Memeriksa sesi"
                 : error
-                ? "Koneksi bermasalah"
-                : loading
-                  ? "Memuat data"
-                  : auth.isAdmin
-                    ? "Data tersinkron"
-                    : "Data privat terkunci"}
+                  ? "Koneksi bermasalah"
+                  : loading
+                    ? "Memuat data"
+                    : "Data publik tersinkron"}
               <ChevronDown size={13} />
             </div>
           </div>
@@ -322,7 +329,8 @@ export default function PortalShell() {
               className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm"
             >
               <span>
-                Data Firestore belum dapat dimuat. Periksa koneksi dan Security Rules.
+                Data Firestore belum dapat dimuat. Periksa koneksi dan Security
+                Rules.
               </span>
               <button
                 type="button"
@@ -333,13 +341,25 @@ export default function PortalShell() {
               </button>
             </div>
           )}
-          {!auth.loading && !auth.isAdmin && (
+          {!auth.loading && !auth.isAdmin && !auth.isPembina && (
             <div
               role="status"
               className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
             >
-              <span>{auth.user ? "Akun ini belum memiliki klaim admin. Data kas, anggota, presensi, dan evaluasi disembunyikan." : "Masuk dengan akun Firebase admin untuk membuka data operasional privat. Pengunjung tanpa akses tidak dapat membaca data klub."}</span>
-              {!auth.user && <button type="button" onClick={() => setLoginOpen(true)} className="font-bold text-primary">Masuk admin</button>}
+              <span>
+                {auth.user
+                  ? "Akun ini hanya dapat melihat data. Admin dapat mengelola seluruh portal; pembina dapat mengisi penilaian."
+                  : "Mode publik aktif: data dapat dilihat tanpa login. Login diperlukan untuk perubahan; pembina khusus mengelola penilaian, admin mengelola seluruh portal."}
+              </span>
+              {!auth.user && (
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(true)}
+                  className="font-bold text-primary"
+                >
+                  Masuk pengelola
+                </button>
+              )}
             </div>
           )}
           <PortalPages
@@ -350,27 +370,84 @@ export default function PortalShell() {
           />
         </main>
         {loginOpen && (
-          <div className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setLoginOpen(false); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="firebase-login-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
+          <div
+            className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-4"
+            role="presentation"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) setLoginOpen(false);
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="firebase-login-title"
+              className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl"
+            >
               <div className="mb-5 flex items-start justify-between gap-3">
                 <div>
                   <div className="eyebrow">Firebase Authentication</div>
-                  <h2 id="firebase-login-title" className="mt-1 text-xl font-bold">Masuk ke portal FBC</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Gunakan email dan kata sandi akun yang sudah dibuat admin.</p>
+                  <h2
+                    id="firebase-login-title"
+                    className="mt-1 text-xl font-bold"
+                  >
+                    Masuk ke portal FBC
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Gunakan email dan kata sandi akun yang sudah dibuat admin.
+                  </p>
                 </div>
-                <button type="button" aria-label="Tutup dialog" onClick={() => setLoginOpen(false)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X size={18} /></button>
+                <button
+                  type="button"
+                  aria-label="Tutup dialog"
+                  onClick={() => setLoginOpen(false)}
+                  className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+                >
+                  <X size={18} />
+                </button>
               </div>
               <form onSubmit={submitLogin} className="space-y-4">
-                <label className="block space-y-1.5 text-xs font-semibold">Email
-                  <input required type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} className="field" />
+                <label className="block space-y-1.5 text-xs font-semibold">
+                  Email
+                  <input
+                    required
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    className="field"
+                  />
                 </label>
-                <label className="block space-y-1.5 text-xs font-semibold">Kata sandi
-                  <input required type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className="field" />
+                <label className="block space-y-1.5 text-xs font-semibold">
+                  Kata sandi
+                  <input
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={event => setPassword(event.target.value)}
+                    className="field"
+                  />
                 </label>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Portal tidak menyediakan pendaftaran umum. Akun dibuat melalui Firebase Console dan hak admin ditetapkan terpisah.</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Portal tidak menyediakan pendaftaran umum. Akun admin/pembina
+                  dibuat melalui Firebase Console dan klaim perannya ditetapkan
+                  terpisah.
+                </p>
                 <div className="flex justify-end gap-2 pt-1">
-                  <button type="button" onClick={() => setLoginOpen(false)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold">Batal</button>
-                  <button type="submit" disabled={loginBusy || auth.loading} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{loginBusy ? "Memeriksa…" : "Masuk"}</button>
+                  <button
+                    type="button"
+                    onClick={() => setLoginOpen(false)}
+                    className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loginBusy || auth.loading}
+                    className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+                  >
+                    {loginBusy ? "Memeriksa…" : "Masuk"}
+                  </button>
                 </div>
               </form>
             </section>

@@ -2,20 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { StoredFbcRecord } from "@shared/fbc";
 import { subscribeFbcRecords } from "@/lib/fbcFirestore";
 
-export function useFbcRecords(enabled: boolean) {
+export function useFbcRecords() {
   const [records, setRecords] = useState<StoredFbcRecord[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    if (!enabled) {
-      setRecords([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
     setLoading(true);
     setError(null);
     return subscribeFbcRecords(
@@ -28,15 +21,10 @@ export function useFbcRecords(enabled: boolean) {
         setRecords([]);
         setLoading(false);
         setError(nextError);
-      },
+      }
     );
-  }, [enabled, revision]);
+  }, [revision]);
 
   const refresh = useCallback(() => setRevision(current => current + 1), []);
-  return {
-    records: enabled ? records : [],
-    loading: enabled && loading,
-    error: enabled ? error : null,
-    refresh,
-  };
+  return { records, loading, error, refresh };
 }
