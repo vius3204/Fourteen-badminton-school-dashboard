@@ -34,6 +34,14 @@ import {
 import { toast } from "sonner";
 import { useFirebaseAuth } from "@/contexts/FirebaseAuthContext";
 import { firebaseAuthErrorMessage } from "@/lib/firebaseAuthErrors";
+import {
+  attendanceStatusOptions,
+  filterAttendanceMembers,
+  initializeAttendanceStatuses,
+  setAttendanceStatusForMembers,
+  type AttendanceStatus,
+  type AttendanceStatusFilter,
+} from "@/lib/attendance";
 import { deleteFbcRecord, upsertFbcRecord } from "@/lib/fbcFirestore";
 import type { AppRole, FbcRecordData, StoredFbcRecord } from "@shared/fbc";
 import {
@@ -1586,6 +1594,7 @@ function AttendancePage({ records, loading, role, refresh }: PageProps) {
       </div>
       {modal && (
         <SessionForm
+          key={modal === "new" ? "new" : modal.id}
           record={modal === "new" ? undefined : modal}
           active={active}
           onClose={() => setModal(null)}
@@ -1625,20 +1634,26 @@ function SessionForm({
   const [duration, setDuration] = useState(String(d?.durationMinutes ?? 90));
   const [coach, setCoach] = useState(d?.coach ?? "");
   const [notes, setNotes] = useState(d?.notes ?? "");
-  const [attendees, setAttendees] = useState<
-    Record<string, "hadir" | "izin" | "sakit" | "alpa">
-  >(() =>
-    Object.fromEntries(
-      (
-        d?.attendees ??
-        active.map(m => ({
-          memberId: m.id,
-          name: m.data.name,
-          className: m.data.className,
-          status: "hadir" as const,
-        }))
-      ).map(a => [a.memberId, a.status])
-    )
+  const [memberQuery, setMemberQuery] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState<AttendanceStatusFilter>("semua");
+  const [attendees, setAttendees] = useState<Record<string, AttendanceStatus>>(
+    () => initializeAttendanceStatuses(active, d?.attendees ?? [])
+  );
+  const filteredMembers = filterAttendanceMembers(
+    active,
+    attendees,
+    memberQuery,
+    statusFilter
+  );
+  const statusCounts = attendanceStatusOptions.reduce(
+    (counts, { value }) => {
+      counts[value] = active.filter(
+        member => (attendees[member.id] ?? "alpa") === value
+      ).length;
+      return counts;
+    },
+    {} as Record<AttendanceStatus, number>
   );
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1646,7 +1661,7 @@ function SessionForm({
       memberId: m.id,
       name: m.data.name,
       className: m.data.className,
-      status: attendees[m.id] ?? ("hadir" as const),
+      status: attendees[m.id] ?? "alpa",
     }));
     try {
       await upsert.mutateAsync({
@@ -1671,7 +1686,7 @@ function SessionForm({
   return (
     <Modal
       title={record ? "Ubah sesi" : "Presensi sesi baru"}
-      description="Status disimpan untuk setiap anggota aktif."
+      description="Sesi baru diawali dengan status tidak hadir (alpa). Cari anggota, lalu tandai yang hadir, izin, atau sakit."
       onClose={onClose}
       wide
     >
@@ -1739,6 +1754,110 @@ function SessionForm({
               · {active.length} aktif
             </span>
           </h3>
+          {active.length > 0 && (
+            <div className="mt-3 space-y-3">
+              <div
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                aria-label="Ringkasan status sementara"
+              >
+                {attendanceStatusOptions.map(({ value, label }) => (
+                  <div
+                    key={value}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2"
+                  >
+                    <span className="text-xs text-muted-foreground">
+                      {label}
+                    </span>
+                    <strong className="text-sm tabular-nums">
+                      {statusCounts[value]}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <div className="relative">
+                  <Search
+                    size={16}
+                    aria-hidden="true"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    aria-label="Cari anggota berdasarkan nama atau kelas"
+                    value={memberQuery}
+                    onChange={event => setMemberQuery(event.target.value)}
+                    placeholder="Cari nama atau kelas…"
+                    className="field pl-9"
+                  />
+                  {memberQuery && (
+                    <button
+                      type="button"
+                      aria-label="Hapus pencarian anggota"
+                      onClick={() => setMemberQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold">Filter status</span>
+                  <select
+                    aria-label="Filter anggota berdasarkan status presensi"
+                    value={statusFilter}
+                    onChange={event =>
+                      setStatusFilter(
+                        event.target.value as AttendanceStatusFilter
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    <option value="semua">Semua status</option>
+                    {attendanceStatusOptions.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="rounded-xl bg-muted/50 p-3">
+                <p
+                  className="mb-2 text-xs text-muted-foreground"
+                  aria-live="polite"
+                >
+                  Menampilkan{" "}
+                  <strong className="text-foreground">
+                    {filteredMembers.length}
+                  </strong>{" "}
+                  dari {active.length} anggota. Aksi cepat hanya berlaku untuk
+                  hasil yang tampil dan belum disimpan.
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {attendanceStatusOptions.map(({ value, label }) => (
+                    <ActionButton
+                      key={value}
+                      variant="secondary"
+                      disabled={filteredMembers.length === 0}
+                      onClick={() =>
+                        setAttendees(current =>
+                          setAttendanceStatusForMembers(
+                            current,
+                            filteredMembers.map(member => member.id),
+                            value
+                          )
+                        )
+                      }
+                    >
+                      <CheckCircle2 size={14} />
+                      <span className="text-left text-xs">
+                        Tandai hasil: {label}
+                      </span>
+                    </ActionButton>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
           {active.length === 0 ? (
             <p className="mt-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
               Belum ada anggota aktif. Tambahkan anggota di halaman roster
@@ -1746,7 +1865,13 @@ function SessionForm({
             </p>
           ) : (
             <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
-              {active.map(m => (
+              {filteredMembers.length === 0 && (
+                <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                  Tidak ada anggota yang cocok. Ubah pencarian atau filter
+                  status.
+                </p>
+              )}
+              {filteredMembers.map(m => (
                 <div
                   key={m.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2"
@@ -1759,20 +1884,20 @@ function SessionForm({
                   </div>
                   <select
                     aria-label={`Status ${m.data.name}`}
-                    value={attendees[m.id] ?? "hadir"}
+                    value={attendees[m.id] ?? "alpa"}
                     onChange={e =>
                       setAttendees(prev => ({
                         ...prev,
-                        [m.id]: e.target.value as
-                          "hadir" | "izin" | "sakit" | "alpa",
+                        [m.id]: e.target.value as AttendanceStatus,
                       }))
                     }
-                    className="field w-36 py-2"
+                    className="field w-44 py-2"
                   >
-                    <option value="hadir">Hadir</option>
-                    <option value="izin">Izin</option>
-                    <option value="sakit">Sakit</option>
-                    <option value="alpa">Alpa</option>
+                    {attendanceStatusOptions.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               ))}

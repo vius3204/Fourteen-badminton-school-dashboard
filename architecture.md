@@ -21,6 +21,7 @@
 - Halaman utama: `/`, `/kas`, `/anggota`, `/presensi`, `/nilai`, `/latihan`, `/laporan`, `/pengaturan`.
 - Login tidak menyediakan sign-up terbuka. Akun dibuat oleh pemilik; provisioning role memakai Admin SDK/ADC di lingkungan tepercaya.
 - Cloud Firestore adalah satu-satunya sumber data aktif portal. Realtime Database tidak dipakai aplikasi.
+- Alur presensi memakai `client/src/lib/attendance.ts` untuk inisialisasi status (default sesi baru `alpa`), filter/pencarian roster, pengurutan, serta aksi status massal yang dibatasi ke anggota terlihat. Status sesi lama tetap dipertahankan saat diedit; perubahan hanya tersimpan setelah admin memilih simpan. Perilaku inti diuji lewat `client/src/lib/attendance.test.ts`.
 - Kerangka server/ORM yang tidak dipakai portal boleh tetap ada, tetapi tidak menjadi sumber data FBC dan tidak boleh melakukan dual-write. MySQL berada di luar cakupan.
 - Logo klub disimpan lokal di `client/public/fourteen-badminton-club.jpg`; tidak ada gambar stok eksternal.
 

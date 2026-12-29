@@ -18,7 +18,7 @@ Membangun portal operasional Fourteen Badminton Club yang konsisten, responsif, 
 1. **Dashboard:** KPI kas/anggota, arus kas, sesi berikutnya, aktivitas terakhir, dan akses cepat; data dibaca untuk semua pengunjung.
 2. **Buku kas:** transaksi pemasukan/pengeluaran, validasi, edit/hapus admin, pencarian/filter, dan ekspor CSV.
 3. **Anggota:** roster, tambah/ubah/hapus dan impor CSV oleh admin; pencarian/filter dan ekspor CSV untuk pembaca.
-4. **Presensi:** sesi latihan, status hadir/izin/sakit/alpa, aksi semua hadir, materi/catatan, ringkasan, filter tanggal, dan ekspor CSV; mutasi hanya admin.
+4. **Presensi:** untuk sesi baru, semua anggota aktif dimulai sebagai tidak hadir (`alpa`); saat mengedit, status yang sudah tersimpan dipertahankan. Sediakan pencarian berdasarkan nama/kelas, filter status, ringkasan hitungan langsung, perubahan status per anggota, serta aksi massal yang hanya menerapkan status ke hasil pencarian/filter yang terlihat. Tampilkan jumlah hasil dan keadaan tanpa hasil yang jelas. Data hanya disimpan saat admin menekan simpan; sesi lama tidak diubah otomatis.
 5. **Penilaian:** nilai dan catatan perkembangan per anggota/periode; pembina dan admin dapat membuat/mengubah, hanya admin dapat menghapus; ekspor CSV tersedia bagi pembaca.
 6. **Program/jadwal:** tambah/ubah/hapus oleh admin, baca oleh semua.
 7. **Asisten FBC lokal:** klasifikasi pertanyaan dan agregasi lokal; tidak mengirim prompt, data siswa, atau data keuangan ke layanan AI eksternal.
